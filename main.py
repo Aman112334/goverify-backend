@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import cv2
 import numpy as np
 import base64
+import easyocr
 
 app = FastAPI()
 
@@ -13,6 +14,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+reader = easyocr.Reader(['en', 'hi'], gpu=False)
 
 def perform_ela(image):
     """
@@ -69,11 +71,16 @@ async def verify_document(file: UploadFile = File(...)):
     else:
         result_status = "authentic"
         details = f"Document structure appears pristine. ELA Anomaly Score: {anomaly_score:.2f}"
-
+# --- NEW: EasyOCR Text Extraction ---
+    ocr_results = reader.readtext(img)
+    extracted_text = " ".join([result[1] for result in ocr_results])
+    print("Extracted Text:", extracted_text) # Prints to your terminal
+    # ------------------------------------
     # Include the heatmap in the JSON response
     return {
         "result": result_status,
         "score": float(anomaly_score),
         "details": details,
+        "extracted_text": extracted_text,
         "heatmap": heatmap_base64 # <-- The frontend is waiting for this!
     }
